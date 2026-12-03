@@ -6,8 +6,6 @@ import {
   ChatThread,
   FriendRequest,
   NotificationItem,
-  Post,
-  ShortcutItem,
   User,
 } from '@/lib/types';
 import { FesnukSquareIcon } from './Icons';
@@ -15,8 +13,6 @@ import { FesnukSquareIcon } from './Icons';
 interface TopNavbarProps {
   currentUser: User;
   users: User[];
-  posts: Post[];
-  shortcuts: ShortcutItem[];
   friendRequests: FriendRequest[];
   notifications: NotificationItem[];
   chatThreads: ChatThread[];
@@ -29,18 +25,23 @@ interface TopNavbarProps {
   onDeclineFriendRequest: (id: string) => void;
   onMarkNotificationsRead: () => void;
   onOpenChat: (userId: string) => void;
-  onSwitchUser: (userId: string) => void;
   onLogout: () => void;
-  onResetDemo: () => void;
+  onSetupServer: () => void;
 }
 
 type OpenMenu = 'friends' | 'messages' | 'notifications' | 'create' | 'help' | 'account' | null;
 
+interface RemoteSearchResults {
+  users: Array<{ id: string; name: string; username?: string; avatar: string; work?: string; location?: string }>;
+  posts: Array<{ id: string; authorName: string; authorAvatar: string; text: string; groupName?: string }>;
+  groups: Array<{ id: string; name: string; category: string; coverImage: string; membersCount: number }>;
+  pages: Array<{ id: string; name: string; username: string; category: string; avatar: string; verified?: boolean }>;
+  marketplace: Array<{ id: string; title: string; price: number; location: string; image: string }>;
+}
+
 export default function TopNavbar({
   currentUser,
   users,
-  posts,
-  shortcuts,
   friendRequests,
   notifications,
   chatThreads,
@@ -53,12 +54,13 @@ export default function TopNavbar({
   onDeclineFriendRequest,
   onMarkNotificationsRead,
   onOpenChat,
-  onSwitchUser,
   onLogout,
-  onResetDemo,
+  onSetupServer,
 }: TopNavbarProps) {
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const [remoteResults, setRemoteResults] = useState<RemoteSearchResults | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -72,19 +74,47 @@ export default function TopNavbar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 2) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setSearchLoading(true);
+      try {
+        const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (response.ok) {
+          setRemoteResults((await response.json()) as RemoteSearchResults);
+        } else {
+          setRemoteResults(null);
+        }
+      } catch {
+        if (!controller.signal.aborted) setRemoteResults(null);
+      } finally {
+        if (!controller.signal.aborted) setSearchLoading(false);
+      }
+    }, 240);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
+
   const unreadNotifs = notifications.filter((n) => n.unread).length;
   const unreadMessages = chatThreads.reduce((sum, t) => sum + t.unread, 0);
 
   const q = searchQuery.trim().toLowerCase();
-  const matchedUsers = q
-    ? users.filter((u) => u.name.toLowerCase().includes(q)).slice(0, 4)
-    : [];
-  const matchedGroups = q
-    ? shortcuts.filter((s) => s.name.toLowerCase().includes(q)).slice(0, 3)
-    : [];
-  const matchedPosts = q
-    ? posts.filter((p) => p.text.toLowerCase().includes(q)).slice(0, 3)
-    : [];
+  const matchedUsers = q.length >= 2 ? remoteResults?.users || [] : [];
+  const matchedGroups = q.length >= 2 ? remoteResults?.groups || [] : [];
+  const matchedPages = q.length >= 2 ? remoteResults?.pages || [] : [];
+  const matchedMarketplace = q.length >= 2 ? remoteResults?.marketplace || [] : [];
+  const matchedPosts = q.length >= 2 ? remoteResults?.posts || [] : [];
 
   const toggleMenu = (menu: OpenMenu) => {
     if (menu === 'notifications' && openMenu !== 'notifications') {
@@ -157,12 +187,18 @@ export default function TopNavbar({
               <div className="absolute left-0 right-0 top-[28px] bg-white text-[#1d2129] border border-[#dddfe2] rounded-[3px] shadow-lg z-50 max-h-[360px] overflow-y-auto">
                 {matchedUsers.length === 0 &&
                 matchedGroups.length === 0 &&
-                matchedPosts.length === 0 ? (
+                matchedPages.length === 0 &&
+                matchedMarketplace.length === 0 &&
+                matchedPosts.length === 0 &&
+                !searchLoading ? (
                   <div className="p-3 text-[12px] text-[#606770]">
                     No results found for &ldquo;{searchQuery}&rdquo;
                   </div>
                 ) : (
                   <>
+                    {searchLoading && (
+                      <div className="p-3 text-[12px] text-[#606770]">Searching database...</div>
+                    )}
                     {matchedUsers.map((u) => (
                       <button
                         key={u.id}
@@ -180,7 +216,7 @@ export default function TopNavbar({
                         />
                         <div>
                           <div className="text-[13px] font-semibold leading-tight">{u.name}</div>
-                          <div className="text-[11px] text-[#606770]">{u.work}</div>
+                          <div className="text-[11px] text-[#606770]">{u.username ? `@${u.username}` : u.location || u.work}</div>
                         </div>
                       </button>
                     ))}
@@ -190,20 +226,32 @@ export default function TopNavbar({
                         type="button"
                         onClick={() => {
                           setShowSearchDropdown(false);
-                          onSelectView('feed', undefined, g.name.replace('...', ''));
+                          onSelectView('groups');
                         }}
                         className="w-full px-3 py-2 flex items-center gap-2.5 hover:bg-[#f5f6f7] text-left cursor-pointer border-t border-[#f0f2f5]"
                       >
                         <span
                           className="w-7 h-7 rounded-[3px] flex items-center justify-center text-[11px] font-bold text-white shrink-0"
-                          style={{ backgroundColor: g.color }}
+                          style={{ backgroundColor: '#1877f2' }}
                         >
-                          {g.iconText}
+                          {g.name.slice(0, 2).toUpperCase()}
                         </span>
                         <div>
                           <div className="text-[13px] font-semibold leading-tight">{g.name}</div>
-                          <div className="text-[11px] text-[#606770]">Group Shortcut</div>
+                          <div className="text-[11px] text-[#606770]">{g.membersCount} members · {g.category}</div>
                         </div>
+                      </button>
+                    ))}
+                    {matchedPages.map((page) => (
+                      <button key={page.id} type="button" onClick={() => { setShowSearchDropdown(false); onSelectView('pages'); }} className="w-full px-3 py-2 flex items-center gap-2.5 hover:bg-[#f5f6f7] text-left cursor-pointer border-t border-[#f0f2f5]">
+                        <img src={page.avatar} alt={page.name} className="w-7 h-7 rounded-full object-cover" />
+                        <div><div className="text-[13px] font-semibold leading-tight">{page.name}{page.verified ? ' ✓' : ''}</div><div className="text-[11px] text-[#606770]">Page · {page.category}</div></div>
+                      </button>
+                    ))}
+                    {matchedMarketplace.map((item) => (
+                      <button key={item.id} type="button" onClick={() => { setShowSearchDropdown(false); onSelectView('marketplace'); }} className="w-full px-3 py-2 flex items-center gap-2.5 hover:bg-[#f5f6f7] text-left cursor-pointer border-t border-[#f0f2f5]">
+                        <img src={item.image} alt={item.title} className="w-7 h-7 rounded object-cover" />
+                        <div><div className="text-[13px] font-semibold leading-tight">{item.title}</div><div className="text-[11px] text-[#606770]">Marketplace · Rp {item.price.toLocaleString('id-ID')}</div></div>
                       </button>
                     ))}
                     {matchedPosts.map((p) => (
@@ -309,8 +357,40 @@ export default function TopNavbar({
                     🚩
                   </span>
                   <div>
-                    <div className="text-[13px] font-semibold">Page</div>
-                    <div className="text-[11px] text-[#606770]">Manage your pages</div>
+                    <div className="text-[13px] font-semibold">Fanspage</div>
+                    <div className="text-[11px] text-[#606770]">Kelola & buat halaman publik</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onSelectView('groups');
+                  }}
+                  className="w-full px-3 py-2 text-left hover:bg-[#f5f6f7] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <span className="w-7 h-7 rounded-full bg-[#e9ebee] flex items-center justify-center text-[14px]">
+                    👥
+                  </span>
+                  <div>
+                    <div className="text-[13px] font-semibold">Grup</div>
+                    <div className="text-[11px] text-[#606770]">Bangun komunitas diskusi</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    onSelectView('marketplace');
+                  }}
+                  className="w-full px-3 py-2 text-left hover:bg-[#f5f6f7] flex items-center gap-2.5 cursor-pointer"
+                >
+                  <span className="w-7 h-7 rounded-full bg-[#e9ebee] flex items-center justify-center text-[14px]">
+                    🛍️
+                  </span>
+                  <div>
+                    <div className="text-[13px] font-semibold">Marketplace</div>
+                    <div className="text-[11px] text-[#606770]">Jual barang di sekitar Anda</div>
                   </div>
                 </button>
               </div>
@@ -362,11 +442,18 @@ export default function TopNavbar({
                           className="w-11 h-11 rounded-full object-cover shrink-0"
                         />
                         <div className="flex-1 min-w-0">
-                          <div className="text-[13px] font-bold text-[#365899] truncate">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpenMenu(null);
+                              onSelectView('profile', req.userId);
+                            }}
+                            className="text-[13px] font-bold text-[#365899] hover:underline truncate block text-left cursor-pointer"
+                          >
                             {req.name}
-                          </div>
+                          </button>
                           <div className="text-[11px] text-[#606770]">
-                            {req.mutualFriends} mutual friends · {req.timeAgo}
+                            {req.mutualFriends} teman yang sama · {req.timeAgo}
                           </div>
                           <div className="mt-1.5 flex gap-1.5">
                             <button
@@ -389,6 +476,18 @@ export default function TopNavbar({
                     ))}
                   </div>
                 )}
+                <div className="border-t border-[#ebedf0] p-2 text-center bg-[#f5f6f7]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onSelectView('friends');
+                    }}
+                    className="text-[12px] font-bold text-[#365899] hover:underline cursor-pointer"
+                  >
+                    Lihat Semua Pertemanan &amp; Tambah Teman
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -430,46 +529,64 @@ export default function TopNavbar({
                   </button>
                 </div>
                 <div className="divide-y divide-[#ebedf0] max-h-[300px] overflow-y-auto">
-                  {chatThreads.map((t) => {
-                    const peer = users.find((u) => u.id === t.userId);
-                    if (!peer) return null;
-                    const lastMsg = t.messages[t.messages.length - 1];
-                    return (
-                      <button
-                        key={t.userId}
-                        type="button"
-                        onClick={() => {
-                          setOpenMenu(null);
-                          onOpenChat(peer.id);
-                        }}
-                        className="w-full p-2.5 flex items-center gap-2.5 hover:bg-[#f5f6f7] text-left cursor-pointer"
-                      >
-                        <div className="relative shrink-0">
-                          <img
-                            src={peer.avatar}
-                            alt={peer.name}
-                            className="w-10 h-10 rounded-full object-cover"
-                          />
-                          {peer.isOnline && (
-                            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#42b72a] border-2 border-white" />
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[13px] font-semibold truncate">
-                              {peer.name}
-                            </span>
-                            <span className="text-[10px] text-[#8d949e]">
-                              {lastMsg?.timeLabel}
-                            </span>
+                  {chatThreads.length === 0 ? (
+                    <div className="p-4 text-center text-[12px] text-[#606770]">
+                      Belum ada pesan.
+                    </div>
+                  ) : (
+                    chatThreads.map((t) => {
+                      const peer = t.peer || users.find((u) => u.id === t.userId);
+                      if (!peer) return null;
+                      const lastMsg = t.messages[t.messages.length - 1];
+                      const isReq =
+                        t.status === 'request' && t.initiatorId !== currentUser.id;
+                      return (
+                        <button
+                          key={t.userId}
+                          type="button"
+                          onClick={() => {
+                            setOpenMenu(null);
+                            if (isReq) {
+                              onSelectView('messenger');
+                            } else {
+                              onOpenChat(peer.id);
+                            }
+                          }}
+                          className="w-full p-2.5 flex items-center gap-2.5 hover:bg-[#f5f6f7] text-left cursor-pointer"
+                        >
+                          <div className="relative shrink-0">
+                            <img
+                              src={peer.avatar}
+                              alt={peer.name}
+                              className="w-10 h-10 rounded-full object-cover"
+                            />
+                            {peer.isOnline && (
+                              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#42b72a] border-2 border-white" />
+                            )}
                           </div>
-                          <div className="text-[12px] text-[#606770] truncate">
-                            {lastMsg?.text}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[13px] font-semibold truncate">
+                                {peer.name}
+                              </span>
+                              {isReq ? (
+                                <span className="text-[9.5px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-bold shrink-0">
+                                  Permintaan
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-[#8d949e] shrink-0">
+                                  {lastMsg?.timeLabel}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[12px] text-[#606770] truncate">
+                              {lastMsg?.text}
+                            </div>
                           </div>
-                        </div>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </div>
             )}
@@ -511,9 +628,23 @@ export default function TopNavbar({
                       type="button"
                       onClick={() => {
                         setOpenMenu(null);
-                        onSelectView('feed');
+                        if (
+                          n.type === 'friend_request' ||
+                          n.type === 'friend_accept'
+                        ) {
+                          onSelectView('friends');
+                        } else if (
+                          n.type === 'message' ||
+                          n.type === 'message_request'
+                        ) {
+                          onSelectView('messenger');
+                        } else {
+                          onSelectView('feed');
+                        }
                       }}
-                      className="w-full p-2.5 flex items-start gap-2.5 hover:bg-[#f5f6f7] text-left cursor-pointer"
+                      className={`w-full p-2.5 flex items-start gap-2.5 hover:bg-[#f5f6f7] text-left cursor-pointer ${
+                        n.unread ? 'bg-[#edf2fa]/70' : ''
+                      }`}
                     >
                       <img
                         src={n.actorAvatar}
@@ -600,41 +731,15 @@ export default function TopNavbar({
                 </button>
 
                 <div className="my-1 border-t border-[#ebedf0]" />
-                <div className="px-3 py-1 text-[10px] font-bold uppercase text-[#8d949e]">
-                  Switch Account
-                </div>
-                {users
-                  .filter((u) => u.id !== currentUser.id)
-                  .slice(0, 3)
-                  .map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        setOpenMenu(null);
-                        onSwitchUser(u.id);
-                      }}
-                      className="w-full px-3 py-1.5 flex items-center gap-2 hover:bg-[#f5f6f7] text-left text-[12px] cursor-pointer"
-                    >
-                      <img
-                        src={u.avatar}
-                        alt={u.name}
-                        className="w-5 h-5 rounded-full object-cover"
-                      />
-                      <span>{u.name}</span>
-                    </button>
-                  ))}
-
-                <div className="my-1 border-t border-[#ebedf0]" />
                 <button
                   type="button"
                   onClick={() => {
                     setOpenMenu(null);
-                    onResetDemo();
+                    onSetupServer();
                   }}
                   className="w-full px-3 py-1.5 text-left text-[12px] hover:bg-[#f5f6f7] text-[#4b4f56] cursor-pointer"
                 >
-                  Reset Demo Data
+                  Setup Server
                 </button>
                 <button
                   type="button"

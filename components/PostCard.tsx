@@ -60,7 +60,7 @@ export default function PostCard({
   };
 
   return (
-    <article className="bg-white border border-[#dddfe2] rounded-[3px]">
+    <article className="bg-white border border-slate-200/90 rounded-xl shadow-xs transition-shadow duration-200 hover:shadow-sm animate-card-enter">
       {/* Post Header */}
       <div className="p-3 pb-2 flex items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">

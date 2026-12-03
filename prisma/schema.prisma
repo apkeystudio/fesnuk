@@ -37,6 +37,8 @@ model User {
   create_at     DateTime     @default(now())
   update_at     DateTime     @updatedAt
   profile       UserProfile?
+  cloudinary_apis   CloudinaryApi[]
+  imagekit_user_apis ImagekitUserApi[]
 }
 
 model UserProfile {
@@ -55,4 +57,79 @@ model UserProfile {
   create_at           DateTime            @default(now())
   update_at           DateTime            @updatedAt
   user                User                @relation(fields: [user_uuid], references: [uuid], onDelete: Cascade)
+}
+
+model CloudinaryApi {
+  id                         Int      @id @default(autoincrement())
+  user_uuid                  String   @db.Uuid
+  cloud_name                 String
+  api_key                    String
+  api_secret                 String
+  api_environment_variable   String
+  create_at                  DateTime @default(now())
+  update_at                  DateTime @updatedAt
+  user                       User     @relation(fields: [user_uuid], references: [uuid], onDelete: Cascade)
+
+  @@index([user_uuid])
+  @@map("cloudinary_api")
+}
+
+model ImagekitUserApi {
+  id            Int      @id @default(autoincrement())
+  user_uuid     String   @db.Uuid
+  name          String
+  url_imagekit  String
+  public_key    String
+  secret_key    String
+  create_at     DateTime @default(now())
+  update_at     DateTime @updatedAt
+  user          User     @relation(fields: [user_uuid], references: [uuid], onDelete: Cascade)
+
+  @@index([user_uuid])
+  @@map("imagekit_user_api")
+}
+
+model ImagekitApi {
+  id          Int      @id @default(autoincrement())
+  name        String
+  url         String
+  public_key  String
+  private_key String
+  create_at   DateTime @default(now())
+  update_at   DateTime @updatedAt
+
+  @@map("imagekit_api")
+}
+
+model PusherData {
+  id        Int      @id @default(autoincrement())
+  name      String
+  app_id    String
+  key       String
+  secret    String
+  cluster   String
+  create_at DateTime @default(now())
+  update_at DateTime @updatedAt
+
+  @@map("pusher_data")
+}
+
+model MongodbServer {
+  id          Int      @id @default(autoincrement())
+  name        String
+  url_mongodb String
+  create_at   DateTime @default(now())
+  update_at   DateTime @updatedAt
+
+  @@map("mongodb_server")
+}
+
+model AblyApi {
+  id        Int      @id @default(autoincrement())
+  name      String
+  key       String
+  create_at DateTime @default(now())
+  update_at DateTime @updatedAt
+
+  @@map("ably_api")
 }

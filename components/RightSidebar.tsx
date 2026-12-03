@@ -33,10 +33,14 @@ export default function RightSidebar({
     setShowBirthdayInput(false);
   };
 
+  // Recommendations and live streams must come from database collections.
+  // Keep the sidebar empty until those collections are connected.
+  if (true) return null;
+
   return (
     <aside className="hidden lg:block w-[290px] shrink-0 space-y-3 text-[12px] text-[#1d2129]">
       {/* Birthday Card */}
-      <div className="bg-white border border-[#dddfe2] rounded-[3px] p-2.5">
+      <div className="bg-white border border-slate-200/90 rounded-xl shadow-xs p-3 transition-shadow duration-200 hover:shadow-sm">
         <button
           type="button"
           onClick={() => {
@@ -78,7 +82,7 @@ export default function RightSidebar({
       </div>
 
       {/* Your Pages Card */}
-      <div className="bg-white border border-[#dddfe2] rounded-[3px] p-2.5">
+      <div className="bg-white border border-slate-200/90 rounded-xl shadow-xs p-3 transition-shadow duration-200 hover:shadow-sm">
         <div className="flex items-center justify-between">
           <button
             type="button"
@@ -125,7 +129,7 @@ export default function RightSidebar({
       </div>
 
       {/* Gaming Video Card */}
-      <div className="bg-white border border-[#dddfe2] rounded-[3px] overflow-hidden">
+      <div className="bg-white border border-slate-200/90 rounded-xl shadow-xs overflow-hidden transition-shadow duration-200 hover:shadow-sm">
         <div className="px-3 py-2 border-b border-[#ebedf0] flex items-center justify-between">
           <div className="flex items-center gap-1.5 font-bold text-[13px] text-[#4b4f56]">
             <span className="w-5 h-5 rounded-[3px] bg-[#0ea5e9] text-white flex items-center justify-center text-[11px]">
@@ -225,10 +229,10 @@ export default function RightSidebar({
 
       {/* Popular Game Preview Modal */}
       {selectedGameModal && (
-        <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
-          <div className="w-full max-w-[400px] bg-white rounded-[4px] border border-[#dddfe2] shadow-xl overflow-hidden">
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4 animate-backdrop-enter">
+          <div className="w-full max-w-[400px] bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden animate-modal-enter">
             <div className="bg-[#4267b2] text-white px-4 py-2.5 flex items-center justify-between">
-              <span className="font-bold text-[14px]">{selectedGameModal.title}</span>
+              <span className="font-bold text-[14px]">{selectedGameModal!.title}</span>
               <button
                 type="button"
                 onClick={() => setSelectedGameModal(null)}
@@ -239,15 +243,15 @@ export default function RightSidebar({
             </div>
             <div className="p-4 flex gap-3 items-center">
               <img
-                src={selectedGameModal.cover}
-                alt={selectedGameModal.title}
+                src={selectedGameModal!.cover}
+                alt={selectedGameModal!.title}
                 className="w-20 h-26 rounded-[3px] object-cover border border-[#dddfe2]"
               />
               <div>
-                <div className="text-[15px] font-bold">{selectedGameModal.title}</div>
-                <div className="text-[12px] text-[#606770]">{selectedGameModal.subtitle}</div>
+                <div className="text-[15px] font-bold">{selectedGameModal!.title}</div>
+                <div className="text-[12px] text-[#606770]">{selectedGameModal!.subtitle}</div>
                 <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#fef2f2] text-[#dc2626] text-[11px] font-bold">
-                  ● {selectedGameModal.viewers}
+                  ● {selectedGameModal!.viewers}
                 </div>
                 <div className="mt-3">
                   <button

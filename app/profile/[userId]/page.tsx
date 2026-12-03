@@ -1,5 +1,5 @@
-import FesnukApp from "@/components/FesnukApp";
+import SocialRouteMarker from "@/components/SocialRouteMarker";
 
 export default function ProfilePage() {
-  return <FesnukApp />;
+  return <SocialRouteMarker route="profile" />;
 }

@@ -1,14 +1,94 @@
 @import "tailwindcss";
 
+@theme {
+  --color-primary-50: #eef2ff;
+  --color-primary-100: #e0e7ff;
+  --color-primary-500: #6366f1;
+  --color-primary-600: #4f46e5;
+  --color-primary-700: #4338ca;
+}
+
+/* Base theme defaults */
 :root {
-  --background: #e9ebee;
+  --background: #f0f2f5;
   --foreground: #1d2129;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Helvetica, Arial, sans-serif;
+}
+
+@keyframes fesnukFadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fesnukViewEnter {
+  from {
+    transform: translateY(4px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes fesnukScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes fesnukBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-view-enter {
+  animation: fesnukViewEnter 0.18s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.animate-card-enter {
+  animation: fesnukFadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.animate-modal-enter {
+  animation: fesnukScaleIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.animate-backdrop-enter {
+  animation: fesnukBackdropIn 0.18s ease-out backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-view-enter,
+  .animate-card-enter,
+  .animate-modal-enter,
+  .animate-backdrop-enter {
+    animation: none;
+  }
 }
 
 .no-scrollbar::-webkit-scrollbar {

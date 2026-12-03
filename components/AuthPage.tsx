@@ -1,21 +1,25 @@
 'use client';
 
 import React, { useState } from 'react';
-import { User } from '@/lib/types';
 import { WorldConnectMap } from './Icons';
 
 interface AuthPageProps {
-  users: User[];
-  onLogin: (email: string, password: string) => string | null;
+  onLogin: (
+    identifier: string,
+    password: string,
+    keepLoggedIn: boolean
+  ) => Promise<string | null>;
   onSignUp: (payload: {
     firstName: string;
     lastName: string;
     email: string;
+    phone: string;
     password: string;
-    birthday: string;
-    gender: 'Male' | 'Female';
-  }) => string | null;
-  onQuickDemoLogin: (userId?: string) => void;
+    birthMonth: string;
+    birthDay: string;
+    birthYear: string;
+    gender: 'male' | 'female';
+  }) => Promise<string | null>;
 }
 
 const MONTHS = [
@@ -26,40 +30,57 @@ const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const YEARS = Array.from({ length: 85 }, (_, i) => 2020 - i);
 
 export default function AuthPage({
-  users,
   onLogin,
   onSignUp,
-  onQuickDemoLogin,
 }: AuthPageProps) {
-  const [loginEmail, setLoginEmail] = useState('ayaz@fesnuk.com');
-  const [loginPassword, setLoginPassword] = useState('password123');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [keepLoggedIn, setKeepLoggedIn] = useState(true);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [reEmail, setReEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [birthMonth, setBirthMonth] = useState('');
   const [birthDay, setBirthDay] = useState('');
   const [birthYear, setBirthYear] = useState('');
-  const [gender, setGender] = useState<'Female' | 'Male' | ''>('');
+  const [gender, setGender] = useState<'female' | 'male' | ''>('');
   const [signupError, setSignupError] = useState<string | null>(null);
+  const [isSigningUp, setIsSigningUp] = useState(false);
 
   const [showBirthdayWhy, setShowBirthdayWhy] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
-    const err = onLogin(loginEmail.trim(), loginPassword);
+    if (!loginEmail.trim() || !loginPassword) {
+      setLoginError('Please enter your email/phone and password.');
+      return;
+    }
+    setIsLoggingIn(true);
+    const err = await onLogin(loginEmail.trim(), loginPassword, keepLoggedIn);
+    setIsLoggingIn(false);
     if (err) {
       setLoginError(err);
     }
   };
 
-  const handleSignUpSubmit = (e: React.FormEvent) => {
+  const handleDemoLogin = async () => {
+    setLoginError(null);
+    setIsLoggingIn(true);
+    const err = await onLogin('ayaz@fesnuk.com', 'password123', true);
+    setIsLoggingIn(false);
+    if (err) {
+      setLoginError(err);
+    }
+  };
+
+  const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSignupError(null);
 
@@ -75,8 +96,8 @@ export default function AuthPage({
       setSignupError('Your email addresses do not match.');
       return;
     }
-    if (newPassword.length < 4) {
-      setSignupError('Please enter a password with at least 4 characters.');
+    if (newPassword.length < 6) {
+      setSignupError('Please enter a password with at least 6 characters.');
       return;
     }
     if (!birthMonth || !birthDay || !birthYear) {
@@ -88,14 +109,19 @@ export default function AuthPage({
       return;
     }
 
-    const err = onSignUp({
+    setIsSigningUp(true);
+    const err = await onSignUp({
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       email: email.trim().toLowerCase(),
+      phone: phone.trim(),
       password: newPassword,
-      birthday: `${birthMonth} ${birthDay}, ${birthYear}`,
+      birthMonth,
+      birthDay,
+      birthYear,
       gender,
     });
+    setIsSigningUp(false);
     if (err) {
       setSignupError(err);
     }
@@ -167,9 +193,10 @@ export default function AuthPage({
             <div className="pt-[16px]">
               <button
                 type="submit"
-                className="h-[23px] px-2.5 text-[12px] font-bold text-white bg-[#4267b2] hover:bg-[#365899] border border-[#29487d] rounded-[2px] shadow-xs cursor-pointer"
+                disabled={isLoggingIn}
+                className="h-[23px] px-2.5 text-[12px] font-bold text-white bg-[#4267b2] hover:bg-[#365899] disabled:opacity-60 border border-[#29487d] rounded-[2px] shadow-xs cursor-pointer"
               >
-                Log In
+                {isLoggingIn ? '...' : 'Log In'}
               </button>
             </div>
           </form>
@@ -199,41 +226,26 @@ export default function AuthPage({
               <WorldConnectMap className="w-full max-w-[537px]" />
             </div>
 
-            {/* Quick Demo Access Bar */}
+            {/* Database Demo Account Access */}
             <div className="mt-6 max-w-[470px] rounded-[4px] border border-[#bdc7d8] bg-white/85 p-3 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[13px] font-bold text-[#3b5998]">
-                    Quick Demo Preview
+                    Demo Account (Database)
                   </p>
                   <p className="text-[11px] text-[#4b4f56]">
-                    Log in immediately as <span className="font-semibold">Ayaz Uddin</span> or pick an account:
+                    Email: <span className="font-semibold">ayaz@fesnuk.com</span> · Password:{' '}
+                    <span className="font-semibold">password123</span>
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onQuickDemoLogin('user-ayaz')}
-                  className="px-3 py-1.5 text-[12px] font-bold text-white bg-[#4267b2] hover:bg-[#365899] rounded-[3px] border border-[#29487d] cursor-pointer"
+                  disabled={isLoggingIn}
+                  onClick={handleDemoLogin}
+                  className="px-3 py-1.5 text-[12px] font-bold text-white bg-[#4267b2] hover:bg-[#365899] disabled:opacity-60 rounded-[3px] border border-[#29487d] cursor-pointer"
                 >
-                  Enter News Feed →
+                  {isLoggingIn ? 'Signing in...' : 'Log In Demo →'}
                 </button>
-              </div>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {users.slice(0, 4).map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => onQuickDemoLogin(u.id)}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[3px] border border-[#dddfe2] bg-[#f5f6f7] hover:bg-[#ebedf0] text-[11px] text-[#1d2129] cursor-pointer"
-                  >
-                    <img
-                      src={u.avatar}
-                      alt={u.name}
-                      className="w-4 h-4 rounded-full object-cover"
-                    />
-                    {u.firstName}
-                  </button>
-                ))}
               </div>
             </div>
           </div>
@@ -284,6 +296,14 @@ export default function AuthPage({
                 placeholder="Re-enter Email"
                 value={reEmail}
                 onChange={(e) => setReEmail(e.target.value)}
+                className="w-full px-2.5 py-2 text-[18px] bg-white border border-[#bdc7d8] rounded-[5px] placeholder-[#999] focus:outline-none focus:border-[#4267b2]"
+              />
+
+              <input
+                type="tel"
+                placeholder="Mobile Number (optional)"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
                 className="w-full px-2.5 py-2 text-[18px] bg-white border border-[#bdc7d8] rounded-[5px] placeholder-[#999] focus:outline-none focus:border-[#4267b2]"
               />
 
@@ -365,9 +385,9 @@ export default function AuthPage({
                   <input
                     type="radio"
                     name="gender"
-                    value="Female"
-                    checked={gender === 'Female'}
-                    onChange={() => setGender('Female')}
+                    value="female"
+                    checked={gender === 'female'}
+                    onChange={() => setGender('female')}
                     className="w-3.5 h-3.5"
                   />
                   Female
@@ -376,9 +396,9 @@ export default function AuthPage({
                   <input
                     type="radio"
                     name="gender"
-                    value="Male"
-                    checked={gender === 'Male'}
-                    onChange={() => setGender('Male')}
+                    value="male"
+                    checked={gender === 'male'}
+                    onChange={() => setGender('male')}
                     className="w-3.5 h-3.5"
                   />
                   Male
@@ -404,7 +424,8 @@ export default function AuthPage({
               <div className="pt-2 pb-1">
                 <button
                   type="submit"
-                  className="min-w-[194px] py-2 px-5 rounded-[5px] text-[19px] font-bold text-white cursor-pointer"
+                  disabled={isSigningUp}
+                  className="min-w-[194px] py-2 px-5 rounded-[5px] text-[19px] font-bold text-white cursor-pointer disabled:opacity-60"
                   style={{
                     background: 'linear-gradient(#67ae55, #578843)',
                     border: '1px solid #3b6e22',
@@ -412,7 +433,7 @@ export default function AuthPage({
                     textShadow: '0 1px 2px rgba(0,0,0,0.45)',
                   }}
                 >
-                  Sign Up
+                  {isSigningUp ? 'Signing Up...' : 'Sign Up'}
                 </button>
               </div>
             </form>
@@ -420,7 +441,7 @@ export default function AuthPage({
             <div className="mt-4 pt-3 border-t border-[#a0a9c0]/60 text-[13px] font-bold text-[#666666]">
               <button
                 type="button"
-                onClick={() => onQuickDemoLogin('user-ayaz')}
+                onClick={handleDemoLogin}
                 className="text-[#365899] hover:underline cursor-pointer"
               >
                 Create a Page
